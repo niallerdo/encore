@@ -24,7 +24,9 @@ import (
 var rootCmd = root.Cmd
 
 func main() {
-	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
+	// Default to Info before any code runs that may log (such as the env-key login below);
+	// root.Cmd's PersistentPreRun raises verbosity when -v is given.
+	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr}).Level(zerolog.InfoLevel)
 	auth.LoginWithEnvKeyIfNeeded()
 	if err := root.Cmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

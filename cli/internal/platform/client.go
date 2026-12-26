@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"runtime"
+	"sort"
+	"strings"
 
 	"github.com/gorilla/websocket"
 	jsoniter "github.com/json-iterator/go"
@@ -38,15 +40,42 @@ func (e Error) Error() string {
 	return fmt.Sprintf("http %s: code=%s", e.HTTPStatus, e.Code)
 }
 
+const redacted = "[redacted]"
+
+// sensitivePath reports whether requests to path carry credentials
+// (auth keys, access tokens, refresh tokens) in their request or response bodies.
+func sensitivePath(path string) bool {
+	return strings.HasPrefix(path, "/login/") || strings.Contains(path, "refresh-token")
+}
+
+// traceBody returns v for logging, or a placeholder if the body for path may contain credentials.
+func traceBody(path string, v any) any {
+	if sensitivePath(path) {
+		return redacted
+	}
+	return v
+}
+
+// headerNames returns the sorted names of the given headers, never their values,
+// since header values can carry credentials.
+func headerNames(h map[string]string) []string {
+	names := make([]string, 0, len(h))
+	for k := range h {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	return names
+}
+
 // call makes a call to the API endpoint given by method and path.
 // If reqParams and respParams are non-nil they are JSON-marshalled/unmarshalled.
 func call(ctx context.Context, method, path string, reqParams, respParams interface{}, auth bool) (err error) {
-	log.Trace().Interface("request", reqParams).Msgf("->     %s %s", method, path)
+	log.Trace().Interface("request", traceBody(path, reqParams)).Msgf("->     %s %s", method, path)
 	defer func() {
 		if err != nil {
 			log.Trace().Err(err).Msgf("<- ERR %s %s", method, path)
 		} else {
-			log.Trace().Interface("response", respParams).Msgf("<- OK  %s %s", method, path)
+			log.Trace().Interface("response", traceBody(path, respParams)).Msgf("<- OK  %s %s", method, path)
 		}
 	}()
 
@@ -93,7 +122,8 @@ var graphqlDecoder = (func() jsoniter.API {
 
 // graphqlCall makes a GraphQL request.
 func graphqlCall(ctx context.Context, req graphqlRequest, respData any, auth bool) (err error) {
-	log.Trace().Msgf("->     graphql %s: %+v", req.OperationName, req.Variables)
+	// Variables and response data may contain secret values, so only the operation name is logged.
+	log.Trace().Msgf("->     graphql %s", req.OperationName)
 	httpResp, err := sendPlatformReq(ctx, "POST", "/graphql", req, auth)
 	if err != nil {
 		return err
@@ -109,7 +139,7 @@ func graphqlCall(ctx context.Context, req graphqlRequest, respData any, auth boo
 		if err != nil {
 			log.Trace().Msgf("<- ERR graphql %s: %v", req.OperationName, err)
 		} else {
-			log.Trace().Msgf("<- OK  graphql %s: %s", req.OperationName, respStruct.Data)
+			log.Trace().Msgf("<- OK  graphql %s", req.OperationName)
 		}
 	}()
 
@@ -129,7 +159,7 @@ func graphqlCall(ctx context.Context, req graphqlRequest, respData any, auth boo
 // rawCall makes a call to the API endpoint given by method and path.
 // It returns the raw HTTP response body on success; it must be closed by the caller.
 func rawCall(ctx context.Context, method, path string, reqParams interface{}, auth bool) (respBody io.ReadCloser, err error) {
-	log.Trace().Msgf("->     %s %s: %+v", method, path, reqParams)
+	log.Trace().Msgf("->     %s %s: %+v", method, path, traceBody(path, reqParams))
 	defer func() {
 		if err != nil {
 			log.Trace().Msgf("<- ERR %s %s: %v", method, path, err)
@@ -215,7 +245,7 @@ func wsDial(ctx context.Context, path string, auth bool, extraHeaders map[string
 		header.Set(k, v)
 	}
 
-	log.Trace().Msgf("->     %s %s: %+v", "WS", path, extraHeaders)
+	log.Trace().Msgf("->     %s %s: headers=%v", "WS", path, headerNames(extraHeaders))
 	defer func() {
 		if err != nil {
 			log.Trace().Msgf("<- ERR %s %s: %v", "WS", path, err)
