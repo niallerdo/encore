@@ -163,7 +163,7 @@ func runTests(appRoot, testDir string, args []string, traceFile string, codegenD
 	if err != nil {
 		return 1, err
 	}
-	return cmdutil.StreamCommandOutput(stream, converter), nil
+	return cmdutil.StreamCommandResult(stream, converter), nil
 }
 
 func init() {

@@ -7,12 +7,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"sync"
 
 	"github.com/logrusorgru/aurora/v3"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"golang.org/x/term"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -33,7 +31,21 @@ type OutputConverter func(line []byte) []byte
 // and reports the command's exit code.
 // If convertJSON is true, lines that look like JSON are fed through
 // zerolog's console writer.
+//
+// Losing the daemon mid-command is a failure. A stream the daemon closes
+// without an exit code, or one the user cancels, is not.
 func StreamCommandOutput(stream CommandOutputStream, converter OutputConverter) int {
+	return streamCommandOutput(stream, converter, false)
+}
+
+// StreamCommandResult is StreamCommandOutput for a command whose success the
+// daemon has to report, such as tests: any end without an exit code from the
+// daemon is a failure, so a run that never happened can't pass.
+func StreamCommandResult(stream CommandOutputStream, converter OutputConverter) int {
+	return streamCommandOutput(stream, converter, true)
+}
+
+func streamCommandOutput(stream CommandOutputStream, converter OutputConverter, requireExit bool) int {
 	var outWrite io.Writer = os.Stdout
 	var errWrite io.Writer = os.Stderr
 
@@ -89,10 +101,11 @@ func StreamCommandOutput(stream CommandOutputStream, converter OutputConverter) 
 			case st.Code() == codes.FailedPrecondition:
 				_, _ = fmt.Fprintln(os.Stderr, st.Message())
 				return 1
-			case err == io.EOF || st.Code() == codes.Canceled || strings.HasSuffix(err.Error(), "error reading from server: EOF"):
+			case !requireExit && (err == io.EOF || st.Code() == codes.Canceled):
 				return 0
 			default:
-				log.Fatal().Err(err).Msg("connection failure")
+				_, _ = fmt.Fprintf(os.Stderr, "encore: the command did not finish: the daemon connection ended without a result (%v).\nThe daemon log (daemon.log in the encore cache directory) says why it stopped.\n", err)
+				return 1
 			}
 		}
 
