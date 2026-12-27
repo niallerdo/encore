@@ -22,7 +22,7 @@ func Gen(gen *codegen.Generator, svc *app.Service, s *servicestruct.ServiceStruc
 		Id("Service"):     Lit(svc.Name),
 		Id("Name"):        Lit(s.Decl.Name),
 		Id("Setup"):       initFuncName,
-		Id("SetupDefLoc"): Lit(gen.TraceNodes.SvcStruct(s)),
+		Id("SetupDefLoc"): gen.TraceLocation(f, gen.TraceNodes.SvcStruct(s)),
 	}))
 
 	f.Jen.Func().Id("init").Params().Block(

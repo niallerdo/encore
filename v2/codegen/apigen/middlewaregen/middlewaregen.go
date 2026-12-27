@@ -50,7 +50,7 @@ func genMiddleware(gen *codegen.Generator, f *codegen.File, mw *middleware.Middl
 		Id("PkgName"): Lit(mw.File.Pkg.Name),
 		Id("Name"):    Lit(mw.Decl.Name),
 		Id("Global"):  Lit(mw.Global),
-		Id("DefLoc"):  Lit(gen.TraceNodes.Middleware(mw)),
+		Id("DefLoc"):  gen.TraceLocation(f, gen.TraceNodes.Middleware(mw)),
 		Id("Invoke"):  invoke,
 	}))
 
