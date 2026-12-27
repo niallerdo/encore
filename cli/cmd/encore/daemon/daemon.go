@@ -146,7 +146,9 @@ type Daemon struct {
 
 func (d *Daemon) init(ctx context.Context) {
 	d.Daemon = d.listenDaemonSocket()
-	d.Dash = d.listenTCPRetry("dashboard", env.EncoreDevDashListenAddr(), 9400)
+	// Not 9400: Encore v2's daemon serves its dashboard there and stops a v1
+	// daemon found holding it. 9401 is what v2 gives the v1 it runs.
+	d.Dash = d.listenTCPRetry("dashboard", env.EncoreDevDashListenAddr(), 9401)
 	d.DBProxy = d.listenTCPRetry("dbproxy", option.None[string](), 9500)
 	d.Runtime = d.listenTCPRetry("runtime", option.None[string](), 9600)
 	d.Debug = d.listenTCPRetry("debug", option.None[string](), 9700)
@@ -339,7 +341,15 @@ func (d *Daemon) serveObjects() {
 func (d *Daemon) serveDash() {
 	log.Info().Stringer("addr", d.Dash.Addr()).Msg("serving dash")
 	srv := dash.NewServer(d.Apps, d.RunMgr, d.NS, d.Trace, d.Dash.Port())
-	d.exit <- http.Serve(d.Dash, httpx.CheckOrigin(httpx.IsNotExternalWebsite, srv))
+	err := http.Serve(d.Dash, httpx.CheckOrigin(httpx.IsNotExternalWebsite, srv))
+	// A taken port costs the dashboard only. Exiting would end every test and
+	// run the daemon is serving.
+	<-d.Dash.doneListening
+	if d.Dash.listenErr != nil {
+		log.Error().Err(d.Dash.listenErr).Msg("dashboard unavailable")
+		return
+	}
+	d.exit <- err
 }
 
 func (d *Daemon) serveDebug() {
