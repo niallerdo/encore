@@ -103,7 +103,7 @@ func genAPIDesc(
 		Id("Fallback"):       Lit(ep.Path.HasFallback()),
 		Id("Path"):           Lit(ep.Path.String()),
 		Id("RawPath"):        Lit(rawPath(ep.Path)),
-		Id("DefLoc"):         Lit(gen.TraceNodes.Endpoint(ep)),
+		Id("DefLoc"):         gen.TraceLocation(f, gen.TraceNodes.Endpoint(ep)),
 		Id("PathParamNames"): pathParamNames(ep.Path),
 		Id("Tags"):           tagNames(ep.Tags),
 		Id("Access"):         access,

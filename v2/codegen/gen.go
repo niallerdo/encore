@@ -21,6 +21,7 @@ type Generator struct {
 
 	Util             *genutil.Helper
 	TraceNodes       *legacymeta.TraceNodes
+	TraceLocations   map[string][]uint32
 	TypeScrubber     *typescrub.Computer
 	rewrites         map[*pkginfo.File]*rewrite.Rewriter
 	files            map[fileKey]*File

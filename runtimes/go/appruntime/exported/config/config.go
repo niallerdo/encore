@@ -9,6 +9,9 @@ import (
 )
 
 type Static struct {
+	// TraceLocations maps each package's descriptor slots to the trace IDs in this build's metadata.
+	TraceLocations map[string][]uint32 `json:",omitempty"`
+
 	// The version of Encore which the app was compiled with.
 	// This is string is for informational use only, and it's format should not be relied on.
 	EncoreCompiler string

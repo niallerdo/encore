@@ -37,6 +37,7 @@ func GenAppConfig(p GenParams, test option.Option[testParams]) *config.Static {
 	}
 
 	cfg := &config.Static{
+		TraceLocations: p.Gen.TraceLocations,
 		EncoreCompiler: p.CompilerVersion,
 		AppCommit: config.CommitInfo{
 			Revision:    p.AppRevision,

@@ -144,12 +144,16 @@ func TestWriteStaticConfig(t *testing.T) {
 			EncoreCompiler: "EncoreCLI/test",
 			Testing:        true,
 			TestServiceMap: map[string]string{},
+			TraceLocations: map[string][]uint32{},
 			PubsubTopics:   map[string]*config.StaticPubsubTopic{},
 		}
 		root := "/home/someone/src/github.com/example-org/example-app/backend"
 		for i := range 1000 {
 			name := fmt.Sprintf("service-%04d", i)
 			static.TestServiceMap[name] = fmt.Sprintf("%s/services/group-%02d/%s", root, i%40, name)
+			for j := range 10 {
+				static.TraceLocations[name] = append(static.TraceLocations[name], uint32(10*i+j+1))
+			}
 			static.PubsubTopics[name+"-events"] = &config.StaticPubsubTopic{
 				Subscriptions: map[string]*config.StaticPubsubSubscription{
 					name + "-events-handler": {Service: name, SvcNum: uint16(i + 1), TraceIdx: uint32(i)},

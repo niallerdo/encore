@@ -264,3 +264,20 @@ func (d *VarDecl) Name() string {
 func (d *VarDecl) Qual() *jen.Statement {
 	return jen.Qual(d.File.pkgPath.String(), d.Name())
 }
+
+// TraceLocation keeps app-wide trace IDs out of generated package source.
+// The linker supplies the IDs in descriptor order for each package, so adding
+// an endpoint elsewhere does not invalidate this package's build cache.
+func (g *Generator) TraceLocation(f *File, id uint32) *jen.Statement {
+	if id == 0 {
+		return jen.Lit(id)
+	}
+	if g.TraceLocations == nil {
+		g.TraceLocations = make(map[string][]uint32)
+	}
+	pkg := f.pkgPath.String()
+	slot := len(g.TraceLocations[pkg])
+	g.TraceLocations[pkg] = append(g.TraceLocations[pkg], id)
+	return jen.Qual("encore.dev/appruntime/shared/appconf", "Static").
+		Dot("TraceLocations").Index(jen.Lit(pkg)).Index(jen.Lit(slot))
+}
